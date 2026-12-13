@@ -285,7 +285,12 @@ def _gen_impl(ctx):
         "pushd {gen_dir}".format(gen_dir = gen_dir),
         # Sort the entries when zipping in order to guarantee deterministic outputs.
         # Note that we use zip instead of jar because jar does not seem to respect insert ordering.
-        "find . -print | sort |  xargs \"${{base_dir}}/{zipper}\" c \"${{base_dir}}/{output}\"".format(
+        # zipper recreates its output on every invocation. Keep the list outside the archive.
+        "set -o pipefail",
+        "list=\"${{base_dir}}/{output}.params\"".format(output = ctx.outputs.codegen.path),
+        "trap 'rm -f \"$list\"' EXIT",
+        "find . -print | LC_ALL=C sort > \"$list\"",
+        "\"${{base_dir}}/{zipper}\" c \"${{base_dir}}/{output}\" \"@$list\"".format(
             zipper = ctx.executable._zipper.path,
             output = ctx.outputs.codegen.path,
         ),
