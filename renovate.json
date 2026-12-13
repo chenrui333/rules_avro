@@ -3,7 +3,20 @@
   "extends": [
     "config:best-practices"
   ],
-  "automerge": true,
+  "automerge": false,
+  "rebaseWhen": "behind-base-branch",
+  "packageRules": [
+    {
+      "matchManagers": ["bazel", "bazel-module", "bazelisk", "github-actions"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "automerge": true
+    },
+    {
+      "matchPackageNames": ["bazel", "aspect_bazel_lib"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ],
   "automergeType": "pr",
   "platformAutomerge": false,
   "minimumReleaseAge": "2 days",

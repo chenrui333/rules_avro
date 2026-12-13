@@ -2,23 +2,21 @@ name: Main
 
 on:
   push:
-    paths-ignore:
-      - '*.md'
+    branches: [master]
   pull_request:
-    paths-ignore:
-      - '*.md'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        # os: [ubuntu-22.04, ubuntu-24.04, macos-14] # macos-14 is arm runner
         os:
           - ubuntu-22.04
           - ubuntu-24.04
-          - macos-14 # arm runner
           - macos-15 # arm runner
           - macos-15-intel
           - macos-26 # arm runner
@@ -28,3 +26,10 @@ jobs:
     - run: bazel --version
     - name: Test
       run: make test
+
+  compatibility:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.test.result }}" = success
