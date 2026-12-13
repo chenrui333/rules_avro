@@ -100,7 +100,8 @@ def avro_repositories(version = AVRO_DEFAULT_VERSION, excluded_artifacts = []):
         artifacts = artifacts,
         excluded_artifacts = excluded_artifacts,
         repositories = [
-            "https://repo1.maven.org/maven2/",
+            "https://maven-central.storage-download.googleapis.com/maven2/",
+            "https://repo.maven.apache.org/maven2/",
         ],
     )
 
