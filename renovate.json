@@ -10,11 +10,6 @@
       "matchManagers": ["bazel", "bazel-module", "bazelisk", "github-actions"],
       "matchUpdateTypes": ["patch", "digest"],
       "automerge": true
-    },
-    {
-      "matchPackageNames": ["bazel", "aspect_bazel_lib"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
     }
   ],
   "automergeType": "pr",

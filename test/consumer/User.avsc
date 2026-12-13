@@ -1,0 +1,1 @@
+{"type":"record","namespace":"consumer","name":"User","fields":[{"name":"first","type":"string"}]}

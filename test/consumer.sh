@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+
+root=$(pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+work=$(cd "$work" && pwd -P)
+cp test/consumer/{BUILD.bazel,MODULE.bazel,User.avsc,User.avdl} .bazelversion "$work/"
+cd "$work"
+version=${1:-1.12.1}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+sed "s/^AVRO_VERSION = .*/AVRO_VERSION = \"$version\"/" MODULE.bazel > module
+mv module MODULE.bazel
+
+# No parent workspace, user rc, action cache or existing repository downloads.
+cmd=(bazel --batch --ignore_all_rc_files --output_user_root="$work/output" build
+     --override_module="rules_avro=$root" --repository_cache="$work/repository"
+     --check_direct_dependencies=error --sandbox_default_allow_network=false)
+for field in first second; do
+  "${cmd[@]}" //:client //:protocol //:schema
+  unzip -Z1 bazel-bin/libclient.jar | grep -Fx 'consumer/User.class'
+  unzip -Z1 bazel-bin/protocol_codegen.srcjar | grep -E '(^|/)consumer/Users\.java$'
+  unzip -p bazel-bin/client_srcjar_codegen.srcjar '*User.java' > User.java
+  grep -F "$field" User.java >/dev/null
+  grep -F "\"$field\"" bazel-bin/schema/User.avsc >/dev/null
+  if [[ $field == first ]]; then
+    sed 's/"first"/"second"/' User.avsc > changed
+    mv changed User.avsc
+  fi
+done

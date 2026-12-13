@@ -1,6 +1,5 @@
 build:
-	@bazel build //... --noenable_bzlmod
-	@bazel build //... --enable_bzlmod
+	@bazel build //...
 
 test:
 	@./test.sh

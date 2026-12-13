@@ -1,47 +1,13 @@
-load("@aspect_bazel_lib//lib:utils.bzl", "propagate_common_rule_attributes")
-load("@rules_jvm_external//:defs.bzl", "maven_install")
-load("@rules_jvm_external//:defs.bzl", "artifact")
-load("@rules_jvm_external//:specs.bzl", "maven")
+load("@bazel_lib//lib:utils.bzl", "propagate_common_rule_attributes")
 load("@rules_java//java:defs.bzl", _java_library = "java_library")
 load("@rules_java//java/common:java_common.bzl", "java_common")
 
-MAVEN_REPO_NAME = "avro"
-AVRO_TOOLS = ("org.apache.avro", "avro-tools")
-AVRO = ("org.apache.avro", "avro")
-AVRO_DEFAULT_VERSION = "1.9.1"
-
 AvroInfo = provider()
 
-
-def _format_maven_jar_name(group_id, artifact_id):
-    """
-    group_id: str
-    artifact_id: str
-    """
-    return ("%s_%s" % (group_id, artifact_id)).replace(".", "_").replace("-", "_")
-
-def _format_maven_jar_dep_name(group_id, artifact_id, repo_name = "maven"):
-    """
-    group_id: str
-    artifact_id: str
-    repo_name: str = "maven"
-    """
-    return "@%s//:%s" % (repo_name, _format_maven_jar_name(group_id, artifact_id))
-
-
-AVRO_TOOLS_LABEL = Label(_format_maven_jar_dep_name(
-                           group_id = AVRO_TOOLS[0],
-                           artifact_id = AVRO_TOOLS[1],
-                           repo_name = MAVEN_REPO_NAME))
-
-AVRO_CORE_LABEL = Label(_format_maven_jar_dep_name(
-                     group_id = AVRO[0],
-                     artifact_id = AVRO[1],
-                     repo_name = MAVEN_REPO_NAME))
-
+# Strings resolve in the calling BUILD package, not in rules_avro's dev graph.
 AVRO_LIBS_LABELS = {
-    'tools': AVRO_TOOLS_LABEL,
-    'core': AVRO_CORE_LABEL
+    "tools": "@avro//:org_apache_avro_avro_tools",
+    "core": "@avro//:org_apache_avro_avro",
 }
 
 def _join_list(l, delimiter):
@@ -80,33 +46,6 @@ def _common_dir(dirs):
             return _join_list(shortest[:i], "/")
 
     return _join_list(shortest, "/")
-
-def avro_repositories(version = AVRO_DEFAULT_VERSION, excluded_artifacts = []):
-    """
-    version: str = AVRO_DEFAULT_VERSION - the version of avro to fetch
-    excluded_artifacts = [] - artifacts to have maven_install exclude
-    """
-    artifacts = [
-        maven.artifact(
-            group = group_id,
-            artifact = artifact_id,
-            version = version,
-            # java -jar uses the standalone tools jar, not its POM's test and
-            # logging dependencies. Resolve the core runtime transitively as usual.
-            exclusions = [maven.exclusion(group = "*", artifact = "*")] if artifact_id == AVRO_TOOLS[1] else None,
-        )
-        for [group_id, artifact_id] in [AVRO, AVRO_TOOLS]
-    ]
-    maven_install(
-        name = MAVEN_REPO_NAME,
-        fetch_sources = True,
-        artifacts = artifacts,
-        excluded_artifacts = excluded_artifacts,
-        repositories = [
-            "https://maven-central.storage-download.googleapis.com/maven2/",
-            "https://repo.maven.apache.org/maven2/",
-        ],
-    )
 
 def _new_idl2schemata_command(ctx, src_file, gen_dir):
     java_path = ctx.attr._jdk[java_common.JavaRuntimeInfo].java_executable_exec_path
@@ -153,7 +92,10 @@ def _idl_schema_impl(ctx):
         DefaultInfo(files = depset([gen_dir])),
     ]
 
-avro_idl_schema = rule(
+def avro_idl_schema(name, avro_tools = None, **kwargs):
+    _avro_idl_schema(name = name, avro_tools = avro_tools or AVRO_LIBS_LABELS["tools"], **kwargs)
+
+_avro_idl_schema = rule(
     attrs = {
         "srcs": attr.label_list(
             allow_files = [".avdl"],
@@ -168,7 +110,7 @@ avro_idl_schema = rule(
         ),
         "avro_tools": attr.label(
             cfg = "exec",
-            default = AVRO_LIBS_LABELS["tools"],
+            mandatory = True,
             allow_single_file = True,
         ),
     },
@@ -236,7 +178,7 @@ _avro_idl_gen = rule(
         ),
         "avro_tools": attr.label(
             cfg = "exec",
-            default = AVRO_LIBS_LABELS["tools"],
+            mandatory = True,
             allow_single_file = True,
         ),
     },
@@ -314,7 +256,10 @@ def _gen_impl(ctx):
 
     return [AvroInfo(codegen = ctx.outputs.codegen)]
 
-avro_gen = rule(
+def avro_gen(name, avro_tools = None, **kwargs):
+    _avro_gen(name = name, avro_tools = avro_tools or AVRO_LIBS_LABELS["tools"], **kwargs)
+
+_avro_gen = rule(
     attrs = {
         "srcs": attr.label_list(
           allow_files = [".avsc", ".avpr"],
@@ -340,7 +285,7 @@ avro_gen = rule(
         ),
         "avro_tools": attr.label(
             cfg = "exec",
-            default = AVRO_LIBS_LABELS["tools"],
+            mandatory = True,
             allow_single_file = True,
         )
     },
@@ -391,7 +336,7 @@ def avro_idl_gen(
         name = name + "_idl",
         srcs = srcs,
         imports = imports,
-        avro_tools = avro_tools,
+        avro_tools = avro_tools or AVRO_LIBS_LABELS["tools"],
         **common_kwargs
     )
 

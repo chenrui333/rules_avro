@@ -1,0 +1,24 @@
+module(name = "avro_consumer")
+
+bazel_dep(name = "rules_avro")
+bazel_dep(name = "rules_jvm_external", version = "7.2")
+
+# The test harness supplies the local rules checkout via --override_module.
+AVRO_VERSION = "1.12.1"
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "avro",
+    artifacts = ["org.apache.avro:avro:" + AVRO_VERSION],
+    repositories = [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://repo.maven.apache.org/maven2/",
+    ],
+)
+maven.artifact(
+    name = "avro",
+    artifact = "avro-tools",
+    exclusions = ["*:*"],
+    group = "org.apache.avro",
+    version = AVRO_VERSION,
+)
+use_repo(maven, "avro")

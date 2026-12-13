@@ -1,16 +1,32 @@
 module(
     name = "rules_avro",
     version = "0.1.0",
+    bazel_compatibility = [">=8.9.0"],
 )
 
-bazel_dep(name = "aspect_bazel_lib", version = "2.21.2")
-bazel_dep(name = "bazel_skylib", version = "1.9.0")
-# The generated @avro BUILD loads these repositories in this extension's scope.
-bazel_dep(name = "package_metadata", version = "0.0.7")
-bazel_dep(name = "rules_java", version = "8.13.0")
-bazel_dep(name = "rules_jvm_external", version = "6.10")
-bazel_dep(name = "rules_license", version = "1.0.0")
-bazel_dep(name = "rules_shell", version = "0.4.1")
+bazel_dep(name = "bazel_lib", version = "3.9.0")
+bazel_dep(name = "rules_java", version = "9.9.0")
 
-avro = use_extension("//avro:extensions.bzl", "avro")
-use_repo(avro, "avro")
+# Only the repository's fixtures use this graph. Consumers own their Maven install.
+bazel_dep(name = "rules_jvm_external", version = "7.2", dev_dependency = True)
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven", dev_dependency = True)
+maven.install(
+    name = "avro",
+    artifacts = ["org.apache.avro:avro:1.12.2"],
+    fail_if_repin_required = True,
+    lock_file = "//:maven_install.json",
+    repositories = [
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://repo.maven.apache.org/maven2/",
+    ],
+)
+# avro-tools is an executable fat jar. Only core needs its transitive classpath.
+maven.artifact(
+    name = "avro",
+    artifact = "avro-tools",
+    exclusions = ["*:*"],
+    group = "org.apache.avro",
+    version = "1.12.2",
+)
+use_repo(maven, "avro")
