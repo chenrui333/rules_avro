@@ -14,13 +14,17 @@
 ## Getting started
 
 Use Bzlmod on Bazel 8.9 or 9 (tested with 8.9.0 and 9.3.3) on Linux or macOS.
-Until [BCR publication](https://github.com/chenrui333/rules_avro/issues/57), use a
-local checkout next to your project:
+Once [BCR publication](https://github.com/chenrui333/rules_avro/issues/57)
+is complete, add this to `MODULE.bazel`:
 
 ```python
-bazel_dep(name = "rules_avro")
-local_path_override(module_name = "rules_avro", path = "../rules_avro")
+bazel_dep(name = "rules_avro", version = "0.2.0")
 ```
+
+For local development or before registry acceptance, also add
+`local_path_override(module_name = "rules_avro", path = "../rules_avro")`
+pointing to a checkout of the matching tag. See [RELEASING.md](RELEASING.md)
+for release verification and reproducibility limits.
 
 **Migrating from WORKSPACE or the old `avro` extension:** remove the archive
 setup, `avro_repositories()`, the old `use_extension` for `avro/extensions.bzl`,

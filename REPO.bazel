@@ -1,1 +1,1 @@
-ignore_directories(["test/consumer"])
+ignore_directories(["test/consumer", ".bcr/test"])

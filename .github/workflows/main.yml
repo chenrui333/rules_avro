@@ -61,9 +61,25 @@ jobs:
           AVRO_VERSION: ${{ matrix.avro }}
         run: bash test/consumer.sh "$AVRO_VERSION"
 
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check archive reproducibility and mirror-free registry installation
+        run: |
+          tag="v$(sed -n 's/^    version = "\([0-9.]*\)",$/\1/p' MODULE.bazel | head -1)"
+          .github/workflows/release_prep.sh "$tag" > "$RUNNER_TEMP/notes"
+          mv dist "$RUNNER_TEMP/first"
+          .github/workflows/release_prep.sh "$tag" > "$RUNNER_TEMP/second-notes"
+          diff -r "$RUNNER_TEMP/first" dist
+          cmp "$RUNNER_TEMP/notes" "$RUNNER_TEMP/second-notes"
+          tools/check_release.sh "$tag" dist
+
   compatibility:
-    needs: [test, consumer]
+    needs: [test, consumer, archive]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - run: test "${{ needs.test.result }}" = success && test "${{ needs.consumer.result }}" = success
+      - run: test "${{ needs.test.result }}" = success && test "${{ needs.consumer.result }}" = success && test "${{ needs.archive.result }}" = success

@@ -1,0 +1,23 @@
+load("@rules_avro//avro:avro.bzl", "avro_gen", "avro_idl_gen", "avro_idl_schema")
+
+# The release archive includes User.avsc and User.avdl from test/consumer.
+avro_gen(
+    name = "client",
+    srcs = ["User.avsc"],
+    avro_tools = "@avro_tools//file",
+    strings = True,
+)
+
+avro_idl_gen(
+    name = "protocol",
+    srcs = ["User.avdl"],
+    avro_tools = "@avro_tools//file",
+    imports = ["User.avsc"],
+)
+
+avro_idl_schema(
+    name = "schema",
+    srcs = ["User.avdl"],
+    avro_tools = "@avro_tools//file",
+    imports = ["User.avsc"],
+)
