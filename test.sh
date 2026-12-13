@@ -19,6 +19,8 @@ for mode in --noenable_bzlmod --enable_bzlmod; do
       done
       unzip -Z1 idl_codegen.srcjar | grep -E '(^|/)UserProto.java$'
       test -s schema/User.avsc
+      unzip -Z1 large_codegen.srcjar | awk -F/ '/^.*\/Entry[0-9]+\.java$/ { seen[$NF] = 1 }
+        END { for (i = 0; i < 900; i++) if (!(("Entry" i ".java") in seen)) exit 1 }'
       shasum -a 256 ./*.srcjar ./*.jar schema/*.avsc
     ) > "$tmp/$pass"
   done

@@ -1,0 +1,2 @@
+# Bazel 7 otherwise evaluates the legacy WORKSPACE with Bzlmod's rules_java.
+# MODULE.bazel supplies all repositories in module mode.

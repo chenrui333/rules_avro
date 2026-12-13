@@ -2,6 +2,8 @@ load("@aspect_bazel_lib//lib:utils.bzl", "propagate_common_rule_attributes")
 load("@rules_jvm_external//:defs.bzl", "maven_install")
 load("@rules_jvm_external//:defs.bzl", "artifact")
 load("@rules_jvm_external//:specs.bzl", "maven")
+load("@rules_java//java:defs.bzl", _java_library = "java_library")
+load("@rules_java//java/common:java_common.bzl", "java_common")
 
 MAVEN_REPO_NAME = "avro"
 AVRO_TOOLS = ("org.apache.avro", "avro-tools")
@@ -89,6 +91,9 @@ def avro_repositories(version = AVRO_DEFAULT_VERSION, excluded_artifacts = []):
             group = group_id,
             artifact = artifact_id,
             version = version,
+            # java -jar uses the standalone tools jar, not its POM's test and
+            # logging dependencies. Resolve the core runtime transitively as usual.
+            exclusions = [maven.exclusion(group = "*", artifact = "*")] if artifact_id == AVRO_TOOLS[1] else None,
         )
         for [group_id, artifact_id] in [AVRO, AVRO_TOOLS]
     ]
@@ -282,7 +287,12 @@ def _gen_impl(ctx):
         "pushd {gen_dir}".format(gen_dir = gen_dir),
         # Sort the entries when zipping in order to guarantee deterministic outputs.
         # Note that we use zip instead of jar because jar does not seem to respect insert ordering.
-        "find . -print | sort |  xargs \"${{base_dir}}/{zipper}\" c \"${{base_dir}}/{output}\"".format(
+        # zipper recreates its output on every invocation. Keep the list outside the archive.
+        "set -o pipefail",
+        "list=\"${{base_dir}}/{output}.params\"".format(output = ctx.outputs.codegen.path),
+        "trap 'rm -f \"$list\"' EXIT",
+        "find . -print | LC_ALL=C sort > \"$list\"",
+        "\"${{base_dir}}/{zipper}\" c \"${{base_dir}}/{output}\" \"@$list\"".format(
             zipper = ctx.executable._zipper.path,
             output = ctx.outputs.codegen.path,
         ),
@@ -365,7 +375,7 @@ def avro_java_library(
         "visibility": visibility,
     }
     args.update(kwargs)
-    native.java_library(**args)
+    _java_library(**args)
 
 def avro_idl_gen(
         name,
@@ -431,4 +441,4 @@ def avro_idl_java_library(
         "visibility": visibility
     }
     args.update(kwargs)
-    native.java_library(**args)
+    _java_library(**args)
