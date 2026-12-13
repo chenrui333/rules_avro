@@ -163,10 +163,11 @@ avro_idl_schema = rule(
         ),
         "_jdk": attr.label(
             default = Label("@bazel_tools//tools/jdk:current_java_runtime"),
+            cfg = "exec",
             providers = [java_common.JavaRuntimeInfo],
         ),
         "avro_tools": attr.label(
-            cfg = "host",
+            cfg = "exec",
             default = AVRO_LIBS_LABELS["tools"],
             allow_single_file = True,
         ),
@@ -230,10 +231,11 @@ _avro_idl_gen = rule(
         ),
         "_jdk": attr.label(
             default = Label("@bazel_tools//tools/jdk:current_java_runtime"),
+            cfg = "exec",
             providers = [java_common.JavaRuntimeInfo],
         ),
         "avro_tools": attr.label(
-            cfg = "host",
+            cfg = "exec",
             default = AVRO_LIBS_LABELS["tools"],
             allow_single_file = True,
         ),
@@ -328,6 +330,7 @@ avro_gen = rule(
         ),
         "_jdk": attr.label(
                     default=Label("@bazel_tools//tools/jdk:current_java_runtime"),
+                    cfg = "exec",
                     providers = [java_common.JavaRuntimeInfo]
                 ),
         "_zipper": attr.label(
@@ -336,7 +339,7 @@ avro_gen = rule(
             cfg = "exec",
         ),
         "avro_tools": attr.label(
-            cfg = "host",
+            cfg = "exec",
             default = AVRO_LIBS_LABELS["tools"],
             allow_single_file = True,
         )
