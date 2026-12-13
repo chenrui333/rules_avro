@@ -1,5 +1,24 @@
 load("//avro:avro.bzl", "avro_gen", "avro_idl_gen", "avro_idl_schema", "avro_java_library")
 
+# Exceed xargs' typical 128 KiB command buffer without checking in generated files.
+genrule(
+    name = "large_protocol",
+    outs = ["large.avpr"],
+    cmd = """awk 'BEGIN {
+        printf "{\\"protocol\\":\\"Large\\",\\"namespace\\":\\"com.example.n%0150d\\",\\"types\\":[", 1
+        for (i = 0; i < 900; i++)
+            printf "%s{\\"type\\":\\"enum\\",\\"name\\":\\"Entry%d\\",\\"symbols\\":[\\"VALUE\\"]}", i ? "," : "", i
+        print "],\\"messages\\":{}}"
+    }' > $@""",
+)
+
+avro_gen(
+    name = "large",
+    srcs = [":large_protocol"],
+    files_not_dirs = True,
+    type = "protocol",
+)
+
 avro_java_library(
     name = "defaults",
     srcs = glob(
