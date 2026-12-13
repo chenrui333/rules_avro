@@ -38,7 +38,8 @@ def _java_arg(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 def _source_arg(file):
-    return _java_arg(file.path)
+    # Avro resolves imports via getParent().toUri(), including root-package inputs.
+    return _java_arg("./" + file.path)
 
 def _avro_args(ctx, command):
     # The launcher stops expanding @files after -jar <jar>, so include the
@@ -68,7 +69,7 @@ def _idl_schema_impl(ctx):
     else:
         # idl2schemata accepts one IDL at a time. A shared output tree must
         # have one producer, preserving the caller's order for duplicate names.
-        paths = ctx.actions.args().add_all(ctx.files.srcs)
+        paths = ctx.actions.args().add_all(ctx.files.srcs, format_each = "./%s")
         paths.use_param_file("%s", use_always = True)
         paths.set_param_file_format("multiline")
         ctx.actions.run_shell(
