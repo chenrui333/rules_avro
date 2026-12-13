@@ -32,9 +32,7 @@ jobs:
     - run: bazel --version
     - name: Require the committed module lock on the pinned Bazel
       if: matrix.bazel == '' && matrix.os == 'ubuntu-24.04'
-      run: |
-        bazel build --lockfile_mode=update //test/...
-        git diff --exit-code -- MODULE.bazel.lock
+      run: bazel build --lockfile_mode=error //test/...
     - name: Check that generators use the execution JDK
       shell: bash
       if: matrix.os == 'ubuntu-24.04'

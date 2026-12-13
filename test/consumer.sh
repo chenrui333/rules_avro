@@ -3,7 +3,8 @@ set -euo pipefail
 
 root=$(pwd -P)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Only change directories in this disposable tree, never symlink targets.
+trap 'find "$work" -type d -exec chmod u+w {} +; rm -rf "$work"' EXIT
 work=$(cd "$work" && pwd -P)
 mkdir "$work/project"
 cp test/consumer/{BUILD.bazel,MODULE.bazel,User.avsc,User.avdl} .bazelversion "$work/project/"

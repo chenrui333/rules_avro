@@ -22,10 +22,14 @@ def _join_list(l, delimiter):
         joined += (item + delimiter)
     return joined
 
+def _input_path(file):
+    # Avro's IDL and schema parsers resolve imports via getParent().toUri().
+    return "./" + file.path
+
 def _files(files):
     if not files:
         return ""
-    return " ".join([f.path for f in files])
+    return " ".join([_input_path(f) for f in files])
 
 
 def _common_dir(dirs):
@@ -54,7 +58,7 @@ def _new_idl2schemata_command(ctx, src_file, gen_dir):
         "{java} -jar {tool} idl2schemata {src} {dest}".format(
             java = java_path,
             tool = ctx.file.avro_tools.path,
-            src = src_file.path,
+            src = _input_path(src_file),
             dest = gen_dir.path,
         ),
     ]
@@ -129,7 +133,7 @@ def _new_idl_command(ctx, src_file, gen_dir, outputs):
         "{java} -jar {tool} idl {src} {dest}".format(
             java = java_path,
             tool = ctx.file.avro_tools.path,
-            src = src_file.path,
+            src = _input_path(src_file),
             dest = dest.path,
         ),
         # forcing a timestamp for deterministic artifacts
@@ -210,7 +214,7 @@ def _new_generator_command(ctx, src_dir, type, gen_dir):
 
 
 def _gen_impl(ctx):
-    src_dir = _files(ctx.files.srcs) if ctx.attr.files_not_dirs else _common_dir([f.dirname for f in ctx.files.srcs])
+    src_dir = _files(ctx.files.srcs) if ctx.attr.files_not_dirs else (_common_dir([f.dirname for f in ctx.files.srcs]) or ".")
 
     gen_dir = "{out}-tmp".format(
          out=ctx.outputs.codegen.path

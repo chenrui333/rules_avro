@@ -2,7 +2,8 @@
 set -euo pipefail
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Bazel seals tree artifacts and extracted toolchain directories read-only.
+trap 'find "$work" -type d -exec chmod u+w {} +; rm -rf "$work"' EXIT
 work=$(cd "$work" && pwd -P)
 
 # Don't clean the developer's Bazel server or rely on workspace convenience links.
