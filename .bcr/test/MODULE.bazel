@@ -1,0 +1,15 @@
+module(name = "registry_consumer")
+
+bazel_dep(name = "rules_avro", version = "0.2.0")
+
+# Exercise the public tools label without inheriting a Maven install or mirror.
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+http_file(
+    name = "avro_tools",
+    downloaded_file_path = "avro-tools.jar",
+    sha256 = "6220e8bc089aaf917cdad4cd358bd651fc0394c0e5ddb8b36da402012c294a68",
+    urls = [
+        "https://repo.maven.apache.org/maven2/org/apache/avro/avro-tools/1.12.2/avro-tools-1.12.2.jar",
+        "https://maven-central.storage-download.googleapis.com/maven2/org/apache/avro/avro-tools/1.12.2/avro-tools-1.12.2.jar",
+    ],
+)

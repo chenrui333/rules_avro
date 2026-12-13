@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [release, submit-bcr]
+        required: true
+      confirm:
+        description: 'Type the operation and tag, e.g. release v0.2.0'
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the tag, green master commit and publication state
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          [[ $GITHUB_REPOSITORY == chenrui333/rules_avro && $GITHUB_REF_TYPE == tag ]]
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $CONFIRM == "$OPERATION $tag" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha) == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...master" |
+            jq -e '.status == "identical" or .status == "ahead"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/main.yml/runs?branch=master&event=push&head_sha=$GITHUB_SHA" |
+            jq -e '.workflow_runs[0].conclusion == "success"'
+          if [[ $OPERATION == release ]]; then
+            # Include drafts. Never give the reusable uploader an existing release.
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -se --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
+          else
+            [[ $OPERATION == submit-bcr ]]
+            gh release view "$tag" --json isDraft,isPrerelease | jq -e '(.isDraft or .isPrerelease) | not'
+            gh release download "$tag" --dir dist
+            archive="dist/rules_avro-${tag#v}.tar.gz"
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --bundle "$archive.intoto.jsonl" \
+              --signer-workflow bazel-contrib/.github/.github/workflows/release_ruleset.yaml \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+            tools/check_release.sh "$tag" dist
+            # publish-to-bcr force-pushes its generated branch. Never reuse it.
+            gh api "repos/chenrui333/bazel-central-registry/git/matching-refs/heads/rules_avro-$tag" |
+              jq -e 'length == 0'
+            status=$(curl -sS -o metadata.json -w '%{http_code}' https://raw.githubusercontent.com/bazelbuild/bazel-central-registry/main/modules/rules_avro/metadata.json)
+            if [[ $status != 404 ]]; then
+              [[ $status == 200 ]]
+              jq -e --arg v "${tag#v}" '.repository == ["github:chenrui333/rules_avro"] and (.versions | type == "array" and index($v) == null)' metadata.json
+            fi
+          fi
+
+  release:
+    needs: check
+    if: inputs.operation == 'release' && github.run_attempt == 1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bazel-contrib/.github/.github/workflows/release_ruleset.yaml@b3ce396106cad5762cf28915e3696356cf297062
+    with:
+      tag_name: ${{ github.ref_name }}
+      bazel_test_command: bazel build --lockfile_mode=error //test/...
+      mount_bazel_caches: false
+      prerelease: false
+      generate_release_notes: false
+      release_files: |
+        dist/*.tar.gz
+        dist/*.tar.gz.sha256
+
+  submit-bcr:
+    needs: check
+    if: inputs.operation == 'submit-bcr' && github.run_attempt == 1
+    permissions:
+      contents: read
+    uses: bazel-contrib/publish-to-bcr/.github/workflows/publish.yaml@1ae09341a6014e9bea052879c42392ac6b8b632c # v1.7.0
+    with:
+      tag_name: ${{ github.ref_name }}
+      templates_ref: ${{ github.sha }}
+      registry_fork: chenrui333/bazel-central-registry
+      draft: true
+      attest: false
+      download_default_release_artifacts: false
+    secrets:
+      publish_token: ${{ secrets.BCR_PUBLISH_TOKEN }}
