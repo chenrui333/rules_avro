@@ -19,9 +19,14 @@ for pass in first second; do
     done
     unzip -Z1 idl_codegen.srcjar | grep -E '(^|/)UserProto\.java$'
     test -s schema/User.avsc
+    test -s multiple/User.avsc
+    test -s multiple/Other.avsc
+    unzip -Z1 nested_codegen.srcjar > "$work/entries"
+    grep -Fx 'sample/Child.java' "$work/entries"
+    grep -Fx 'sample/Top.java' "$work/entries"
     unzip -Z1 large_codegen.srcjar | awk -F/ '/\/Entry[0-9]+\.java$/ { seen[$NF] = 1 }
       END { for (i = 0; i < 900; i++) if (!( ("Entry" i ".java") in seen)) exit 1 }'
-    shasum -a 256 ./*.srcjar ./*.jar schema/*.avsc
+    shasum -a 256 ./*.srcjar ./*.jar schema/*.avsc multiple/*.avsc
   ) > "$work/$pass.sha256"
   if [[ $pass == first ]]; then
     "${cmd[@]}" build //test/... --symlink_prefix=/ --sandbox_default_allow_network=false --execution_log_json_file="$work/noop.json"

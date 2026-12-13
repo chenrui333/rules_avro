@@ -60,6 +60,11 @@ avro_gen(name, srcs, strings, encoding)
 
 Generates `.srcjar` containing generated `.java` source files from a collection of `.avsc` schemas
 
+Only declared files are compiled, including files in separate directories.
+The default is path order; set `files_not_dirs = True` to keep the declared
+order when a schema depends on an earlier definition. Generated sources live
+in a declared Bazel output tree, not an undeclared temporary directory.
+
 <table class="table table-condensed table-bordered table-params">
   <colgroup>
     <col class="col-param" />
