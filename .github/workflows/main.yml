@@ -24,6 +24,14 @@ jobs:
     steps:
     - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
     - run: bazel --version
+    - name: Check that generators use the execution JDK
+      shell: bash
+      if: matrix.os == 'ubuntu-24.04'
+      run: |
+        flags=(--enable_bzlmod --java_runtime_version=remotejdk_17 --tool_java_runtime_version=remotejdk_21)
+        bazel build "${flags[@]}" //test:idl //test:schema //test:defaults_srcjar
+        bazel aquery "${flags[@]}" 'mnemonic("Action", deps(//test:idl) union deps(//test:schema) union deps(//test:defaults_srcjar))' |
+          awk '/\/bin\/java -jar .*avro-tools/ { count++; if (!/remotejdk21/) exit 1 } END { if (count != 4) exit 1 }'
     - name: Test
       run: make test
 
