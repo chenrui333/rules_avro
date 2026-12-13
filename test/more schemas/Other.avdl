@@ -1,0 +1,5 @@
+protocol OtherProtocol {
+    record Other {
+        string name;
+    }
+}

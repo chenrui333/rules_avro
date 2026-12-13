@@ -35,9 +35,8 @@ for field in first second; do
   unzip -p bazel-bin/protocol_codegen.srcjar '*User.java' > Imported.java
   getter=getFirst
   if [[ $field == second ]]; then getter=getSecond; fi
-  for source in User.java Imported.java; do
-    grep -F "$getter()" "$source" >/dev/null
-  done
+  grep -F "String $getter()" User.java >/dev/null
+  grep -F "$getter()" Imported.java >/dev/null
   grep -F "\"$field\"" bazel-bin/schema/User.avsc >/dev/null
   if [[ $field == first ]]; then
     sed 's/"first"/"second"/' User.avsc > changed

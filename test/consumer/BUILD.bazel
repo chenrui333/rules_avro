@@ -2,6 +2,8 @@ load("@rules_avro//avro:avro.bzl", "avro_idl_gen", "avro_idl_schema", "avro_java
 
 avro_java_library(
     name = "client",
+    encoding = "UTF-8",
+    strings = True,
     srcs = ["User.avsc"],
     files_not_dirs = True,
 )

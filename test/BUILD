@@ -1,5 +1,28 @@
 load("//avro:avro.bzl", "avro_gen", "avro_idl_gen", "avro_idl_schema", "avro_java_library")
 
+avro_gen(
+    name = "nested",
+    srcs = [
+        "more schemas/nested/Child.avsc",
+        "more schemas/Top.avsc",
+        ":large_protocol",
+    ],
+    encoding = "UTF-8",
+    strings = True,
+)
+
+avro_gen(
+    name = "ordered",
+    files_not_dirs = True,
+    srcs = ["more schemas/Top.avsc", "more schemas/First.avsc"],
+)
+
+avro_idl_schema(
+    name = "multiple",
+    srcs = ["src/User.avdl", "more schemas/Other.avdl"],
+    imports = ["src/User.avsc"],
+)
+
 # Exceed xargs' typical 128 KiB command buffer without checking in generated files.
 genrule(
     name = "large_protocol",
