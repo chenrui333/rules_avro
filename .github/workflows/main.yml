@@ -14,35 +14,56 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        bazel: ['']
         os:
           - ubuntu-22.04
           - ubuntu-24.04
           - macos-15 # arm runner
           - macos-15-intel
           - macos-26 # arm runner
+        include:
+          - os: ubuntu-24.04
+            bazel: '8.9.0'
+    env:
+      USE_BAZEL_VERSION: ${{ matrix.bazel }}
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - run: bazel --version
+    - name: Require the committed module lock on the pinned Bazel
+      if: matrix.bazel == '' && matrix.os == 'ubuntu-24.04'
+      run: bazel build --lockfile_mode=error //test/...
     - name: Check that generators use the execution JDK
       shell: bash
       if: matrix.os == 'ubuntu-24.04'
       run: |
-        flags=(--enable_bzlmod --java_runtime_version=remotejdk_17 --tool_java_runtime_version=remotejdk_21)
+        flags=(--java_runtime_version=remotejdk_17 --tool_java_runtime_version=remotejdk_21)
         bazel build "${flags[@]}" //test:idl //test:schema //test:defaults_srcjar
         bazel aquery "${flags[@]}" 'mnemonic("Action", deps(//test:idl) union deps(//test:schema) union deps(//test:defaults_srcjar))' |
           awk '/\/bin\/java -jar .*avro-tools/ { count++; if (!/remotejdk21/) exit 1 } END { if (count != 4) exit 1 }'
     - name: Test
       run: make test
-    - name: Compile with an Avro version override
-      if: matrix.os == 'ubuntu-24.04'
-      run: |
-        echo 'avro.avro_artifacts(version = "1.12.1")' >> MODULE.bazel
-        bazel build --enable_bzlmod --noenable_workspace //test/...
+
+  consumer:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bazel: ['8.9.0', '']
+        avro: ['1.9.1', '1.11.5', '1.12.1', '1.12.2']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Cold consumer and schema edit
+        env:
+          USE_BAZEL_VERSION: ${{ matrix.bazel }}
+          AVRO_VERSION: ${{ matrix.avro }}
+        run: bash test/consumer.sh "$AVRO_VERSION"
 
   compatibility:
-    needs: test
+    needs: [test, consumer]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - run: test "${{ needs.test.result }}" = success
+      - run: test "${{ needs.test.result }}" = success && test "${{ needs.consumer.result }}" = success

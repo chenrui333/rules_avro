@@ -1,0 +1,4 @@
+@namespace("consumer")
+protocol Users {
+    import schema "User.avsc";
+}

@@ -1,0 +1,19 @@
+load("@rules_avro//avro:avro.bzl", "avro_idl_gen", "avro_idl_schema", "avro_java_library")
+
+avro_java_library(
+    name = "client",
+    srcs = ["User.avsc"],
+    files_not_dirs = True,
+)
+
+avro_idl_gen(
+    name = "protocol",
+    srcs = ["User.avdl"],
+    imports = ["User.avsc"],
+)
+
+avro_idl_schema(
+    name = "schema",
+    srcs = ["User.avdl"],
+    imports = ["User.avsc"],
+)

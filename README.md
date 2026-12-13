@@ -1,6 +1,6 @@
 # bazel avro rules <!-- omit in toc -->
 
-[![Build Status](https://travis-ci.org/chenrui333/rules_avro.svg?branch=master)](https://travis-ci.org/chenrui333/rules_avro)
+[![Main](https://github.com/chenrui333/rules_avro/actions/workflows/main.yml/badge.svg)](https://github.com/chenrui333/rules_avro/actions/workflows/main.yml)
 
 > [Bazel](https://bazel.build/) rules for generating java sources and libraries from [avro](https://avro.apache.org/) schemas
 
@@ -13,78 +13,43 @@
 
 ## Getting started
 
-To use the Avro rules, add the following to your projects `WORKSPACE` file
+Use Bzlmod on Bazel 8.9 or 9 (tested with 8.9.0 and 9.3.3) on Linux or macOS.
+Until [BCR publication](https://github.com/chenrui333/rules_avro/issues/57), use a
+local checkout next to your project:
 
 ```python
-load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-
-# rules_avro depends on aspect_bazel_lib: https://github.com/bazel-contrib/bazel-lib
-http_archive(
-    name = "aspect_bazel_lib",
-    sha256 = "63ae96db9b9ea3821320e4274352980387dc3218baeea0387f7cf738755d0f16",
-    strip_prefix = "bazel-lib-2.19.1",
-    url = "https://github.com/bazel-contrib/bazel-lib/releases/download/v2.19.1/bazel-lib-v2.19.1.tar.gz",
-)
-
-load("@aspect_bazel_lib//lib:repositories.bzl", "aspect_bazel_lib_dependencies", "aspect_bazel_lib_register_toolchains")
-
-# Required bazel-lib dependencies
-
-aspect_bazel_lib_dependencies()
-
-# Required rules_shell dependencies
-load("@rules_shell//shell:repositories.bzl", "rules_shell_dependencies", "rules_shell_toolchains")
-
-rules_shell_dependencies()
-
-rules_shell_toolchains()
-
-# Register bazel-lib toolchains
-
-aspect_bazel_lib_register_toolchains()
-
-# Create the host platform repository transitively required by bazel-lib
-
-load("@bazel_tools//tools/build_defs/repo:utils.bzl", "maybe")
-load("@platforms//host:extension.bzl", "host_platform_repo")
-
-maybe(
-    host_platform_repo,
-    name = "host_platform",
-)
-
-# rules_avro depends on rules_jvm_external: https://github.com/bazelbuild/rules_jvm_external
-RULES_JVM_EXTERNAL_TAG = "4.1"
-RULES_JVM_EXTERNAL_SHA = "f36441aa876c4f6427bfb2d1f2d723b48e9d930b62662bf723ddfb8fc80f0140"
-
-http_archive(
-    name = "rules_jvm_external",
-    sha256 = RULES_JVM_EXTERNAL_SHA,
-    strip_prefix = "rules_jvm_external-%s" % RULES_JVM_EXTERNAL_TAG,
-    url = "https://github.com/bazelbuild/rules_jvm_external/archive/%s.zip" % RULES_JVM_EXTERNAL_TAG,
-)
-
-
-RULES_AVRO_VERSION = "96670d5c4a0a3e0f25f4177336e1fa94eba8be5a"
-RULES_AVRO_SHA256 = "3bd69872ec72904e843762f7b3532fd1125215503a635a24f6c8037c75b299bc"
-
-http_archive(
-    name = "io_bazel_rules_avro",
-    strip_prefix = "rules_avro-%s" % RULES_AVRO_VERSION,
-    url = "https://github.com/chenrui333/rules_avro/archive/%s.tar.gz" % RULES_AVRO_VERSION,
-    sha256 = RULES_AVRO_SHA256
-)
-
-load("@io_bazel_rules_avro//avro:avro.bzl", "avro_repositories")
-avro_repositories()
-# or specify a version
-avro_repositories(version = "1.9.1")
+bazel_dep(name = "rules_avro")
+local_path_override(module_name = "rules_avro", path = "../rules_avro")
 ```
 
-Then in your `BUILD` file, just add the following so the rules will be available:
+**Migrating from WORKSPACE or the old `avro` extension:** remove the archive
+setup, `avro_repositories()`, the old `use_extension` for `avro/extensions.bzl`,
+its `avro.avro_artifacts()` calls and `use_repo(avro, "avro")`. Bazel 9 removed
+WORKSPACE; stay on commit `5d3ab78` if you still require Bazel 7 or WORKSPACE.
+Keep existing `@io_bazel_rules_avro` loads by setting
+`repo_name = "io_bazel_rules_avro"` on the `rules_avro` dependency.
+Replace loads of `AVRO_CORE_LABEL` and `AVRO_TOOLS_LABEL` with labels from
+your Maven repository. In `select()` branches for `avro_tools`, use an explicit
+label instead of `None` (for example `@avro//:org_apache_avro_avro_tools`).
+
+Your application now owns the Avro dependencies. See the standalone
+[consumer MODULE.bazel](test/consumer/MODULE.bazel) for a complete `@avro`
+install. Use the same version for `avro` and `avro-tools`; resolve core
+transitively, but exclude `*:*` from the self-contained executable tools jar.
+CI exercises Avro 1.9.1, 1.11.5, 1.12.1 and 1.12.2. Prefer 1.12.2 for new builds.
+If your existing Maven graph uses another repository, pass its labels via
+`avro_libs = {"core": ..., "tools": ...}` or `avro_tools` for generation only.
+
+For reproducibility, set `lock_file = "//:maven_install.json"` on your own
+`maven.install`, create the empty file in a Bazel package, run
+`REPIN=1 bazel run @avro//:pin` and commit the result. Repeat after changing
+coordinates or repositories. This repository's lock is for its tests only;
+the dev dependencies and pinned versions do not enter your module graph.
+
+In `BUILD.bazel`:
 
 ```python
-load("@io_bazel_rules_avro//avro:avro.bzl", "avro_gen", "avro_java_library")
+load("@rules_avro//avro:avro.bzl", "avro_gen", "avro_java_library")
 ```
 
 ## avro_gen
@@ -140,8 +105,7 @@ Generates `.srcjar` containing generated `.java` source files from a collection 
       <td><code>avro_tools</code></td>
       <td>
         <code>Label, optional</code>
-        <p>Label to the runnable Avro tools jar. Default, uses the tools jar associated with the downloaded avro
-        version via `avro_repository`</p>
+        <p>Runnable tools jar. Defaults to <code>@avro//:org_apache_avro_avro_tools</code>.</p>
       </td>
     </tr>
   </tbody>
