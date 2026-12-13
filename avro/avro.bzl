@@ -89,6 +89,9 @@ def avro_repositories(version = AVRO_DEFAULT_VERSION, excluded_artifacts = []):
             group = group_id,
             artifact = artifact_id,
             version = version,
+            # java -jar uses the standalone tools jar, not its POM's test and
+            # logging dependencies. Resolve the core runtime transitively as usual.
+            exclusions = [maven.exclusion(group = "*", artifact = "*")] if artifact_id == AVRO_TOOLS[1] else None,
         )
         for [group_id, artifact_id] in [AVRO, AVRO_TOOLS]
     ]
