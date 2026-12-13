@@ -43,13 +43,11 @@ jobs:
             jq -e '.status == "identical" or .status == "ahead"'
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/main.yml/runs?branch=master&event=push&head_sha=$GITHUB_SHA" |
             jq -e '.workflow_runs[0].conclusion == "success"'
-          if [[ $OPERATION == release ]]; then
-            # Include drafts. Never give the reusable uploader an existing release.
-            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-              jq -se --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
-          else
-            [[ $OPERATION == submit-bcr ]]
-            gh release view "$tag" --json isDraft,isPrerelease | jq -e '(.isDraft or .isPrerelease) | not'
+          if [[ $OPERATION == submit-bcr ]]; then
+            # The reusable publisher fetches the URL again. For mutable releases
+            # submit the verified local bytes manually instead.
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
+              jq -e '.immutable == true and .draft == false and .prerelease == false'
             gh release download "$tag" --dir dist
             archive="dist/rules_avro-${tag#v}.tar.gz"
             gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --bundle "$archive.intoto.jsonl" \
@@ -66,8 +64,24 @@ jobs:
             fi
           fi
 
-  release:
+  check-drafts:
     needs: check
+    if: inputs.operation == 'release' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    # Draft releases are visible only with push access. Do not check out or run project code here.
+    permissions:
+      contents: write
+    steps:
+      - name: Reject existing drafts and published releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -se --arg tag "$GITHUB_REF_NAME" 'all(.[][]; .tag_name != $tag)'
+
+  release:
+    needs: check-drafts
     if: inputs.operation == 'release' && github.run_attempt == 1
     permissions:
       contents: write
@@ -75,8 +89,8 @@ jobs:
       attestations: write
     uses: bazel-contrib/.github/.github/workflows/release_ruleset.yaml@b3ce396106cad5762cf28915e3696356cf297062
     with:
-      tag_name: ${{ github.ref_name }}
-      bazel_test_command: bazel build --lockfile_mode=error //test/...
+      # Omitting tag_name makes checkout use the full dispatch ref and commit.
+      bazel_test_command: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && bazel build --lockfile_mode=error //test/...
       mount_bazel_caches: false
       prerelease: false
       generate_release_notes: false

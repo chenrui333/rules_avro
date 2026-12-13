@@ -68,7 +68,8 @@ adds a cache boundary; comparable hosted cold consumer builds took about
 
    The tag must be on master's history. The pinned `release_ruleset` tests the
    tag, uploads the source tarball, SHA-256 file and GitHub provenance bundle.
-   Only the release job receives write and attestation permissions. Do not
+   The checkout-free draft check also needs contents write to see unpublished
+   drafts. Only the reusable release job gets attestation permissions. Do not
    move a tag or replace a published asset. If no release exists after a
    failure, correct external problems and dispatch again on the same tag.
    Do not use the Actions rerun button: publication jobs run on attempt 1 only.
@@ -95,10 +96,12 @@ tools/check_release.sh "$tag" "$assets"
 `submit-bcr` verifies the release independently and invokes `publish-to-bcr`
 with tagged templates, not master. It does not rebuild or add assets. Archive
 provenance is on GitHub; the optional three-file BCR attestation set is not
-claimed. Configure `BCR_PUBLISH_TOKEN` only if using automated submission. Use
-a dedicated identity able to push to `chenrui333/bazel-central-registry` and
-open an upstream PR; otherwise prefer the manual path below. Never put a
-personal token in a workflow file. The reusable publisher force-pushes a
+claimed. Automatic submission requires an immutable GitHub release because
+the publisher downloads it again. If the release is mutable, use the manual
+path below. For automation only, configure `BCR_PUBLISH_TOKEN` as an Actions
+secret for a dedicated identity. The pinned workflow needs a classic PAT with
+`public_repo` access to push to `chenrui333/bazel-central-registry` and open
+an upstream PR. Never put credentials in a workflow. The publisher force-pushes a
 generated branch, so the gate refuses any existing `rules_avro-$tag` branch.
 
 ```bash
@@ -112,6 +115,9 @@ the same `publish-to-bcr` CLI revision and checksum in `tools/check_release.sh`:
 
 ```bash
 # In the tagged rules checkout; bcr is the absolute path to the BCR branch.
+cli="$assets/publish.mjs"
+curl -fsSL https://raw.githubusercontent.com/bazel-contrib/publish-to-bcr/cebcb91f934347a6cec8a685b60d07378a8f0e2c/dist/cli/index.js -o "$cli"
+echo "e297ce791b2aa2bbb523450953d9d3f249e65fc9d2d452a04cfea532e5c97458  $cli" | shasum -a 256 -c -
 node "$cli" create-entry --github-repository=chenrui333/rules_avro \
   --local-artifact-path="$assets" --local-registry="$bcr" \
   --templates-dir="$PWD/.bcr" --module-version="${tag#v}" --tag="$tag"

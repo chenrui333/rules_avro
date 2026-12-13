@@ -28,14 +28,19 @@ jq -e --arg sri "$sri" --arg prefix "$prefix" \
   --arg url "https://github.com/chenrui333/rules_avro/releases/download/$tag/$archive" \
   '. == {integrity: $sri, strip_prefix: $prefix, url: $url}' "$entry/source.json"
 # Change only transport in this disposable registry; Bazel still verifies SRI.
-jq --arg url "file://$dist/$archive" '.url = $url' "$entry/source.json" > source.json
+file_url() {
+  node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$1"
+}
+archive_url=$(file_url "$dist/$archive")
+registry_url=$(file_url "$work/registry")
+jq --arg url "$archive_url" '.url = $url' "$entry/source.json" > source.json
 mv source.json "$entry/source.json"
 mv "$prefix/.bcr/test" consumer
 cp "$prefix/.bazelversion" consumer/
 cd consumer
 bazel --batch --ignore_all_rc_files --output_user_root="$work/output" build \
   --repository_cache="$work/downloads" --lockfile_mode=off --check_direct_dependencies=error \
-  --registry="file://$work/registry" --registry=https://bcr.bazel.build \
+  --registry="$registry_url" --registry=https://bcr.bazel.build \
   --sandbox_default_allow_network=false //:client //:protocol //:schema
 unzip -p bazel-bin/client_codegen.srcjar consumer/User.java | grep -F 'String getFirst()'
 unzip -Z1 bazel-bin/protocol_codegen.srcjar | grep -Fx consumer/Users.java
