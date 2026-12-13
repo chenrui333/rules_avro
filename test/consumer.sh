@@ -5,8 +5,9 @@ root=$(pwd -P)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 work=$(cd "$work" && pwd -P)
-cp test/consumer/{BUILD.bazel,MODULE.bazel,User.avsc,User.avdl} .bazelversion "$work/"
-cd "$work"
+mkdir "$work/project"
+cp test/consumer/{BUILD.bazel,MODULE.bazel,User.avsc,User.avdl} .bazelversion "$work/project/"
+cd "$work/project"
 version=${1:-1.12.1}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 sed "s/^AVRO_VERSION = .*/AVRO_VERSION = \"$version\"/" MODULE.bazel > module
@@ -15,12 +16,13 @@ mv module MODULE.bazel
 # No parent workspace, user rc, action cache or existing repository downloads.
 cmd=(bazel --batch --ignore_all_rc_files --output_user_root="$work/output" build
      --override_module="rules_avro=$root" --repository_cache="$work/repository"
+     --module_mirrors=https://bcr.cloudflaremirrors.com
      --check_direct_dependencies=error --sandbox_default_allow_network=false)
 for field in first second; do
   "${cmd[@]}" --execution_log_json_file="$work/actions.json" //:client //:protocol //:schema
   if [[ $field == first ]]; then
     for artifact in avro avro-tools; do
-      grep -F "$artifact-$version.jar" actions.json >/dev/null || {
+      grep -F "$artifact-$version.jar" "$work/actions.json" >/dev/null || {
         echo "Missing $artifact $version in executed actions" >&2
         exit 1
       }

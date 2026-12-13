@@ -2,5 +2,7 @@
 #######################
 # Verbose failures #
 #######################
+# Verify mirrored archives against the same BCR checksums as upstream.
+common --module_mirrors=https://bcr.cloudflaremirrors.com
 build --color=yes --verbose_failures
 test --color=yes --verbose_failures --test_output=errors --test_verbose_timeout_warnings
