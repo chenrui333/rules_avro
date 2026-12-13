@@ -23,10 +23,14 @@ local_path_override(module_name = "rules_avro", path = "../rules_avro")
 ```
 
 **Migrating from WORKSPACE or the old `avro` extension:** remove the archive
-setup, `avro_repositories()` and `avro.avro_artifacts()` calls. Bazel 9 removed
+setup, `avro_repositories()`, the old `use_extension` for `avro/extensions.bzl`,
+its `avro.avro_artifacts()` calls and `use_repo(avro, "avro")`. Bazel 9 removed
 WORKSPACE; stay on commit `5d3ab78` if you still require Bazel 7 or WORKSPACE.
 Keep existing `@io_bazel_rules_avro` loads by setting
 `repo_name = "io_bazel_rules_avro"` on the `rules_avro` dependency.
+Replace loads of `AVRO_CORE_LABEL` and `AVRO_TOOLS_LABEL` with labels from
+your Maven repository. In `select()` branches for `avro_tools`, use an explicit
+label instead of `None` (for example `@avro//:org_apache_avro_avro_tools`).
 
 Your application now owns the Avro dependencies. See the standalone
 [consumer MODULE.bazel](test/consumer/MODULE.bazel) for a complete `@avro`

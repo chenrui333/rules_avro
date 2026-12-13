@@ -17,11 +17,24 @@ cmd=(bazel --batch --ignore_all_rc_files --output_user_root="$work/output" build
      --override_module="rules_avro=$root" --repository_cache="$work/repository"
      --check_direct_dependencies=error --sandbox_default_allow_network=false)
 for field in first second; do
-  "${cmd[@]}" //:client //:protocol //:schema
+  "${cmd[@]}" --execution_log_json_file="$work/actions.json" //:client //:protocol //:schema
+  if [[ $field == first ]]; then
+    for artifact in avro avro-tools; do
+      grep -F "$artifact-$version.jar" actions.json >/dev/null || {
+        echo "Missing $artifact $version in executed actions" >&2
+        exit 1
+      }
+    done
+  fi
   unzip -Z1 bazel-bin/libclient.jar | grep -Fx 'consumer/User.class'
   unzip -Z1 bazel-bin/protocol_codegen.srcjar | grep -E '(^|/)consumer/Users\.java$'
   unzip -p bazel-bin/client_srcjar_codegen.srcjar '*User.java' > User.java
-  grep -F "$field" User.java >/dev/null
+  unzip -p bazel-bin/protocol_codegen.srcjar '*User.java' > Imported.java
+  getter=getFirst
+  if [[ $field == second ]]; then getter=getSecond; fi
+  for source in User.java Imported.java; do
+    grep -F "$getter()" "$source" >/dev/null
+  done
   grep -F "\"$field\"" bazel-bin/schema/User.avsc >/dev/null
   if [[ $field == first ]]; then
     sed 's/"first"/"second"/' User.avsc > changed
