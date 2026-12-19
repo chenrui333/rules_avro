@@ -14,31 +14,22 @@
 ## Getting started
 
 Use Bzlmod on Bazel 8.9 or 9 (tested with 8.9.0 and 9.3.3) on Linux or macOS.
-Once [BCR publication](https://github.com/chenrui333/rules_avro/issues/57)
-is complete, add this to `MODULE.bazel`:
+To install [rules_avro from the Bazel Central Registry](https://registry.bazel.build/modules/rules_avro/0.2.0),
+add this to `MODULE.bazel`:
 
 ```python
 bazel_dep(name = "rules_avro", version = "0.2.0")
 ```
 
-For local development or before registry acceptance, also add
-`local_path_override(module_name = "rules_avro", path = "../rules_avro")`
-pointing to a checkout of the matching tag. See [RELEASING.md](RELEASING.md)
-for release verification and reproducibility limits.
+No local checkout, module override or custom registry is required. This installs
+the rules, not the Avro runtime or compiler.
 
-**Migrating from WORKSPACE or the old `avro` extension:** remove the archive
-setup, `avro_repositories()`, the old `use_extension` for `avro/extensions.bzl`,
-its `avro.avro_artifacts()` calls and `use_repo(avro, "avro")`. Bazel 9 removed
-WORKSPACE; stay on commit `5d3ab78` if you still require Bazel 7 or WORKSPACE.
-Keep existing `@io_bazel_rules_avro` loads by setting
-`repo_name = "io_bazel_rules_avro"` on the `rules_avro` dependency.
-Replace loads of `AVRO_CORE_LABEL` and `AVRO_TOOLS_LABEL` with labels from
-your Maven repository. In `select()` branches for `avro_tools`, use an explicit
-label instead of `None` (for example `@avro//:org_apache_avro_avro_tools`).
+### Configure Avro
 
-Your application now owns the Avro dependencies. See the standalone
-[consumer MODULE.bazel](test/consumer/MODULE.bazel) for a complete `@avro`
-install. Use the same version for `avro` and `avro-tools`; resolve core
+If you use `rules_jvm_external`, copy the [consumer example](test/consumer/MODULE.bazel)
+starting at `bazel_dep(name = "rules_jvm_external", ...)` into your module.
+Keep the versioned `rules_avro` dependency above instead of the test harness's
+unversioned one. Use the same version for `avro` and `avro-tools`; resolve core
 transitively, but exclude `*:*` from the self-contained executable tools jar.
 CI exercises Avro 1.9.1, 1.11.5, 1.12.1 and 1.12.2. Prefer 1.12.2 for new builds.
 If your existing Maven graph uses another repository, pass its labels via
@@ -53,8 +44,30 @@ the dev dependencies and pinned versions do not enter your module graph.
 In `BUILD.bazel`:
 
 ```python
-load("@rules_avro//avro:avro.bzl", "avro_gen", "avro_java_library")
+load("@rules_avro//avro:avro.bzl", "avro_java_library")
+
+avro_java_library(
+    name = "user",
+    srcs = ["User.avsc"],
+)
 ```
+
+With [User.avsc](test/consumer/User.avsc) beside `BUILD.bazel`, run
+`bazel build //:user` from the workspace root. If Bazel cannot find a local
+JDK, use `bazel build --java_runtime_version=remotejdk_21 //:user` to download
+one. See [RELEASING.md](RELEASING.md) for release verification and
+reproducibility limits.
+
+### Migrating from WORKSPACE or the old `avro` extension
+
+Remove the archive setup, `avro_repositories()`, the old `use_extension` for
+`avro/extensions.bzl`, its `avro.avro_artifacts()` calls and `use_repo(avro, "avro")`.
+Bazel 9 removed WORKSPACE; stay on commit `5d3ab78` if you still require Bazel 7
+or WORKSPACE. Keep existing `@io_bazel_rules_avro` loads by setting
+`repo_name = "io_bazel_rules_avro"` on the `rules_avro` dependency.
+Replace loads of `AVRO_CORE_LABEL` and `AVRO_TOOLS_LABEL` with labels from
+your Maven repository. In `select()` branches for `avro_tools`, use an explicit
+label instead of `None` (for example `@avro//:org_apache_avro_avro_tools`).
 
 ## avro_gen
 

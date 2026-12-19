@@ -14,5 +14,5 @@ and the old `avro` extension with your own Maven install. See the
 - Deterministic source archives use a single zipper response file, avoiding
   truncated large archives and per-file timestamp processes.
 
-After [registry acceptance](https://github.com/chenrui333/rules_avro/issues/57),
-install with `bazel_dep(name = "rules_avro", version = "0.2.0")`.
+Install from the [Bazel Central Registry](https://registry.bazel.build/modules/rules_avro/0.2.0)
+with `bazel_dep(name = "rules_avro", version = "0.2.0")`.
