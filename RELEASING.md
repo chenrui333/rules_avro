@@ -5,7 +5,8 @@
 Use Bzlmod. CI covers Bazel 8.9.0 and 9.3.3 and Avro 1.9.1, 1.11.5,
 1.12.1 and 1.12.2. The last WORKSPACE revision is `5d3ab78`.
 Remove `avro_repositories`, the old `avro` extension and its `use_repo`;
-see the [migration guide](README.md#getting-started). After registry acceptance:
+see the [migration guide](README.md#migrating-from-workspace-or-the-old-avro-extension).
+The [published module](https://registry.bazel.build/modules/rules_avro/0.2.0) installs with:
 
 ```starlark
 bazel_dep(name = "rules_avro", version = "0.2.0")
@@ -129,11 +130,20 @@ Review the allowlist, maintainer ID, generated integrity, module and presubmit.
 Commit only `modules/rules_avro`, push normally and open a PR against
 `bazelbuild/bazel-central-registry:main`. Code 42 means BCR maintainer review
 is needed, not permission to skip checks. Follow the [contribution guide](https://github.com/bazelbuild/bazel-central-registry/blob/main/docs/README.md).
-After merge, copy `.bcr/test` from the **downloaded archive** into a clean
-workspace and run `bazel --batch --ignore_all_rc_files build --lockfile_mode=off //:client //:protocol //:schema`
-with the supported Bazel versions and no registry flags or overrides. Check
-`consumer/User.java`, `consumer/Users.java` and `schema/User.avsc`. Only then
-close [#57](https://github.com/chenrui333/rules_avro/issues/57).
+After each BCR merge, copy `.bcr/test` from the **downloaded archive** into a
+clean workspace. For each supported Bazel version, use fresh output and
+repository caches with no overrides, custom mirrors or registry flags:
+
+```bash
+work=$(mktemp -d)
+bazel --batch --ignore_all_rc_files --output_user_root="$work/output" build \
+  --repository_cache="$work/downloads" --lockfile_mode=off \
+  --check_direct_dependencies=error //:client //:protocol //:schema
+```
+
+Check `consumer/User.java` in `client_codegen.srcjar`, `consumer/Users.java`
+in `protocol_codegen.srcjar` and `schema/User.avsc` under `bazel-bin`.
+Only close publication issues after these checks pass.
 
 The registry is add-only. For a bad version publish a fix, then submit a BCR
 metadata PR adding the affected version and reason to `yanked_versions`.
